@@ -6,6 +6,7 @@ import { LoginForm } from "./login-form";
 const ERRORS: Record<string, string> = {
   confirm: "That sign-in link didn't work. Try again.",
   google: "Google sign-in isn't available right now. Try email instead.",
+  "not-allowed": "The booth is invite-only for now. Sign up with your school email.",
 };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {

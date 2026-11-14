@@ -10,9 +10,9 @@ import {
   MAX_PHOTO_BYTES,
   PHOTO_BUCKET,
   PHOTO_TYPES,
-  captionPrompt,
   themeFor,
 } from "@/lib/photo-booth";
+import { buildBoothPrompt, logGenerationRequest } from "@/lib/prompt-chain";
 import { createClient } from "@/utils/supabase/server";
 
 export type DropState = { error: string | null; droppedAt: number | null };
@@ -41,16 +41,28 @@ export async function dropPhoto(_prev: DropState, formData: FormData): Promise<D
   if ((used as number) >= DAILY_DROPS) return fail(`That’s all ${DAILY_DROPS} drops for today. New theme at midnight.`);
 
   const theme = themeFor();
-  const prompt = captionPrompt({ theme, context });
+  // The admin area controls which prompt chain, terms, examples and model this uses.
+  const { prompt, chainId, model } = await buildBoothPrompt(supabase, { theme, context });
+  const log = { chainId, modelId: model.id, theme, context, prompt };
+  const started = Date.now();
 
   let result: Awaited<ReturnType<typeof writeCaptions>>;
   try {
-    result = await writeCaptions({ image: await photo.arrayBuffer(), mimeType: photo.type, prompt });
+    result = await writeCaptions({ image: await photo.arrayBuffer(), mimeType: photo.type, prompt, model });
   } catch (e) {
-    if (e instanceof BoothAIError) return fail(e.message);
-    console.error("Writing captions failed", e);
-    return fail("The booth's AI tripped. Try again.");
+    const message = e instanceof BoothAIError ? e.message : "The booth's AI tripped. Try again.";
+    if (!(e instanceof BoothAIError)) console.error("Writing captions failed", e);
+    await logGenerationRequest(supabase, {
+      ...log,
+      generationId: null,
+      status: "failed",
+      error: message,
+      durationMs: Date.now() - started,
+      response: e instanceof BoothAIError ? e.response : null,
+    });
+    return fail(message);
   }
+  const durationMs = Date.now() - started;
 
   // Random names, not user ids, so a photo's URL can't be traced back to whoever dropped it.
   const imagePath = `${crypto.randomUUID()}.${extension}`;
@@ -77,6 +89,15 @@ export async function dropPhoto(_prev: DropState, formData: FormData): Promise<D
     result.captions.map((c, i) => ({ generation_id: generation.id, position: i + 1, mood: c.mood, body: c.body })),
   );
   if (captionsError) return fail(captionsError.message);
+
+  await logGenerationRequest(supabase, {
+    ...log,
+    generationId: generation.id,
+    status: "succeeded",
+    error: null,
+    durationMs,
+    response: result.response,
+  });
 
   revalidatePath("/photo-booth");
   return { error: null, droppedAt: Date.now() };

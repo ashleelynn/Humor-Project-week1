@@ -23,7 +23,11 @@ export async function authenticate(_prev: AuthState, formData: FormData): Promis
       password,
       options: { emailRedirectTo: `${origin}/auth/callback` },
     });
-    if (error) return { error: error.message, message: null, email };
+    if (error) {
+      // The database refuses addresses outside allowed_signup_domains / whitelisted_emails.
+      const notAllowed = /saving new user/i.test(error.message);
+      return { error: notAllowed ? "The booth is invite-only for now. Sign up with your school email." : error.message, message: null, email };
+    }
     if (!data.session) {
       return { error: null, message: "Check your inbox to confirm your email, then come back and sign in.", email };
     }
