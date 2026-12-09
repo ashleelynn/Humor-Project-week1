@@ -5,7 +5,7 @@ import { DAILY_DROPS, PHOTO_BUCKET, themeFor, type Drop } from "@/lib/photo-boot
 import { createClient } from "@/utils/supabase/server";
 import { ArrowIcon } from "../icons";
 import { AccountActions, BoothTabs, SiteNav } from "../site-nav";
-import { DropForm, type PersonaOption } from "./drop-form";
+import { DropForm } from "./drop-form";
 import { VoteButtons } from "./vote-buttons";
 
 // Claude usually answers in well under a minute; this leaves room for a slow one.
@@ -48,19 +48,15 @@ export default async function PhotoBoothPage() {
 
   let myVotes = new Map<number, -1 | 1>();
   let dropsLeft = DAILY_DROPS;
-  let personas: PersonaOption[] = [];
   if (user) {
-    const [{ data: votes }, { data: used }, { data: personaRows }] = await Promise.all([
+    const [{ data: votes }, { data: used }] = await Promise.all([
       captionIds.length
         ? supabase.from("caption_votes").select("caption_id, vote").in("caption_id", captionIds)
         : Promise.resolve({ data: [] }),
       supabase.rpc("generations_today"),
-      // Only the name and summary reach the browser; goal and pain point stay on the server.
-      supabase.from("personas").select("id, name, summary").eq("is_active", true).order("id"),
     ]);
     myVotes = new Map((votes ?? []).map((v) => [v.caption_id as number, v.vote as -1 | 1]));
     dropsLeft = Math.max(0, DAILY_DROPS - ((used as number | null) ?? 0));
-    personas = (personaRows ?? []) as PersonaOption[];
   }
 
   const photoUrl = (path: string) => supabase.storage.from(PHOTO_BUCKET).getPublicUrl(path).data.publicUrl;
@@ -88,7 +84,7 @@ export default async function PhotoBoothPage() {
         )}
       </header>
 
-      {user && <DropForm dropsLeft={dropsLeft} personas={personas} />}
+      {user && <DropForm dropsLeft={dropsLeft} />}
 
       {top?.generations && (
         <section className="spotlight" aria-labelledby="spotlight-title">

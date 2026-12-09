@@ -3,7 +3,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MOODS } from "./confessions";
 import { CAPTIONS_PER_DROP, captionPrompt } from "./photo-booth";
-import { assemblePrompt, type PersonaContext, personaBlock } from "./prompt-template";
 
 export type BoothModel = { id: number | null; apiModelId: string; maxTokens: number };
 export type BoothPrompt = { prompt: string; chainId: number | null; model: BoothModel };
@@ -13,10 +12,7 @@ const FALLBACK_MODEL: BoothModel = { id: null, apiModelId: process.env.ANTHROPIC
 
 type Step = { chain_id: number; position: number; template: string };
 
-export async function buildBoothPrompt(
-  supabase: SupabaseClient,
-  { theme, context, persona }: { theme: string; context: string; persona?: PersonaContext | null },
-): Promise<BoothPrompt> {
+export async function buildBoothPrompt(supabase: SupabaseClient, { theme, context }: { theme: string; context: string }): Promise<BoothPrompt> {
   const [chainsRes, mixRes, stepsRes, termsRes, examplesRes, modelsRes] = await Promise.all([
     supabase.from("prompt_chains").select("id").eq("is_active", true),
     supabase.from("prompt_chain_mix").select("chain_id, weight"),
@@ -41,18 +37,21 @@ export async function buildBoothPrompt(
     .map((e) => `- Photo: ${e.scene} (${e.mood}) → "${e.caption}"`)
     .join("\n");
 
-  const prompt = assemblePrompt(
-    steps.filter((s) => s.chain_id === chainId).map((s) => s.template),
-    {
-      count: String(CAPTIONS_PER_DROP),
-      moods: MOODS.map((m) => m.id).join(", "),
-      theme,
-      context,
-      terms,
-      examples,
-      persona: personaBlock(persona ?? null),
-    },
-  );
+  const values: Record<string, string> = {
+    count: String(CAPTIONS_PER_DROP),
+    moods: MOODS.map((m) => m.id).join(", "),
+    theme,
+    context,
+    terms,
+    examples,
+  };
+  // A step that needs an empty optional value is left out entirely.
+  const optional = ["context", "terms", "examples"];
+  const prompt = steps
+    .filter((s) => s.chain_id === chainId)
+    .filter((s) => !optional.some((key) => s.template.includes(`{{${key}}}`) && !values[key]))
+    .map((s) => s.template.replace(/\{\{(\w+)\}\}/g, (_, key: string) => values[key] ?? ""))
+    .join("\n\n");
 
   return { prompt, chainId, model };
 }
@@ -86,7 +85,6 @@ export async function logGenerationRequest(
   supabase: SupabaseClient,
   entry: {
     chainId: number | null;
-    personaId?: number | null;
     modelId: number | null;
     generationId: number | null;
     theme: string;
@@ -109,7 +107,6 @@ export async function logGenerationRequest(
     p_error: entry.error,
     p_duration_ms: entry.durationMs,
     p_response: entry.response,
-    p_persona_id: entry.personaId ?? null,
   });
   // Logging must never break a drop.
   if (error) console.error("Logging the generation request failed", error);
