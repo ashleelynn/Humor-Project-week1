@@ -8,7 +8,7 @@ export type BoothModel = { id: number | null; apiModelId: string; maxTokens: num
 export type BoothPrompt = { prompt: string; chainId: number | null; model: BoothModel };
 
 // Used only if the settings tables are empty or unreadable, so the booth never goes down over config.
-const FALLBACK_MODEL: BoothModel = { id: null, apiModelId: process.env.ANTHROPIC_MODEL || "claude-opus-5-5", maxTokens: 16000 };
+const FALLBACK_MODEL: BoothModel = { id: null, apiModelId: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5", maxTokens: 16000 };
 
 type Step = { chain_id: number; position: number; template: string };
 
@@ -19,7 +19,7 @@ export async function buildBoothPrompt(supabase: SupabaseClient, { theme, contex
     supabase.from("prompt_chain_steps").select("chain_id, position, template").order("position"),
     supabase.from("terms").select("term, definition").eq("is_active", true).order("term"),
     supabase.from("generation_examples").select("chain_id, scene, mood, caption").eq("is_active", true),
-    supabase.from("llm_models").select("id, api_model_id, max_tokens, is_default, llm_providers!inner(slug, is_active)").eq("is_active", true),
+    supabase.from("llm_models").select("id, api_model_id, max_tokens, is_default").eq("is_active", true),
   ]);
 
   const model = pickModel(modelsRes.data ?? []);
@@ -68,15 +68,11 @@ function pickChain(mix: { chain_id: number; weight: number }[]) {
   return mix[mix.length - 1].chain_id;
 }
 
-type ModelRow = { id: number; api_model_id: string; max_tokens: number; is_default: boolean; llm_providers: unknown };
+type ModelRow = { id: number; api_model_id: string; max_tokens: number; is_default: boolean };
 
-// The booth talks to Anthropic, so only Anthropic models with an active provider count.
+// Every model is an Anthropic model. Use the default one; if none is marked default, Sonnet; else any active one.
 function pickModel(rows: ModelRow[]): BoothModel {
-  const usable = rows.filter((m) => {
-    const p = (Array.isArray(m.llm_providers) ? m.llm_providers[0] : m.llm_providers) as { slug?: string; is_active?: boolean } | null;
-    return p?.slug === "anthropic" && p.is_active;
-  });
-  const chosen = usable.find((m) => m.is_default) ?? usable[0];
+  const chosen = rows.find((m) => m.is_default) ?? rows.find((m) => m.api_model_id === "claude-sonnet-5-5") ?? rows[0];
   return chosen ? { id: chosen.id, apiModelId: chosen.api_model_id, maxTokens: chosen.max_tokens } : FALLBACK_MODEL;
 }
 
