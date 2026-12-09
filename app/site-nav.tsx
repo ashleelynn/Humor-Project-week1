@@ -1,12 +1,14 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { signOut } from "./actions";
+import { BubbleIcon } from "./icons";
 
 export function SiteNav({ children }: { children?: ReactNode }) {
   return (
     <nav className="nav" aria-label="Main">
       <Link href="/" className="wordmark">
-        Confession Booth
+        <BubbleIcon />
+        Babble
       </Link>
       {children && <div className="nav-actions">{children}</div>}
     </nav>
@@ -23,6 +25,9 @@ export function AccountActions({ signedIn }: { signedIn: boolean }) {
   }
   return (
     <>
+      <Link href="/my-posts" className="btn ghost small">
+        My posts
+      </Link>
       <Link href="/profile" className="btn ghost small">
         Profile
       </Link>
@@ -35,10 +40,10 @@ export function AccountActions({ signedIn }: { signedIn: boolean }) {
   );
 }
 
-// The two rooms of the booth, as a Hinge-style segmented control.
+// The two rooms of Babble, as a Hinge-style segmented control.
 export function BoothTabs({ current }: { current: "confessions" | "photos" }) {
   return (
-    <nav className="tabs" aria-label="Booths">
+    <nav className="tabs" aria-label="Rooms">
       <Link href="/" className="tab" aria-current={current === "confessions" ? "page" : undefined}>
         Confessions
       </Link>

@@ -20,8 +20,8 @@ const sans = DM_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "The Confession Booth",
-  description: "Anonymous confessions. No names, no judgment (ok, a little judgment).",
+  title: "Babble",
+  description: "Say the thing nobody knows you think. Anonymous, no names, no judgment (ok, a little judgment).",
 };
 
 export const viewport: Viewport = { colorScheme: "light", themeColor: "#FFFEFD" };

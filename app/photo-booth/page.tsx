@@ -1,9 +1,10 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { moodFor, timeAgo, type MoodId } from "@/lib/confessions";
-import { DAILY_DROPS, PHOTO_BUCKET, themeFor, type Drop } from "@/lib/photo-booth";
+import { moodFor } from "@/lib/confessions";
+import { DAILY_DROPS, PHOTO_BUCKET, shownCaption, themeFor, type Drop } from "@/lib/photo-booth";
 import { createClient } from "@/utils/supabase/server";
 import { ArrowIcon } from "../icons";
+import { PostedAt } from "../posted-at";
 import { AccountActions, BoothTabs, SiteNav } from "../site-nav";
 import { DropForm } from "./drop-form";
 import { VoteButtons } from "./vote-buttons";
@@ -11,40 +12,36 @@ import { VoteButtons } from "./vote-buttons";
 // Claude usually answers in well under a minute; this leaves room for a slow one.
 export const maxDuration = 60;
 
-type TopCaption = { id: number; mood: MoodId; body: string; score: number; generations: { image_path: string } | null };
-
 export default async function PhotoBoothPage() {
   const supabase = createClient(await cookies());
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
   const [
     {
       data: { user },
     },
     { data, error },
-    { data: topData },
   ] = await Promise.all([
     supabase.auth.getUser(),
     supabase
       .from("generations")
-      .select("id, created_at, image_path, theme, alt_text, captions!inner(id, position, mood, body, score)")
+      .select("id, created_at, image_path, theme, alt_text, picked_caption_id, captions!captions_generation_id_fkey!inner(id, position, mood, body, score)")
       .order("created_at", { ascending: false })
       .order("position", { referencedTable: "captions" })
       .limit(30),
-    supabase
-      .from("captions")
-      .select("id, mood, body, score, generations(image_path)")
-      .gte("created_at", since)
-      .gt("score", 0)
-      .order("score", { ascending: false })
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle(),
   ]);
 
-  const drops = (data ?? []) as Drop[];
-  const top = topData as TopCaption | null;
-  const captionIds = drops.flatMap((d) => d.captions.map((c) => c.id));
+  // Each drop shows one caption: the one its poster picked (or the highest-voted until they do).
+  const drops = ((data ?? []) as Drop[]).flatMap((drop) => {
+    const caption = shownCaption(drop);
+    return caption ? [{ ...drop, caption }] : [];
+  });
+  const captionIds = drops.map((d) => d.caption.id);
+
+  // Spotlight: the best shown caption from the last 24 hours.
+  const since = Date.now() - 24 * 60 * 60 * 1000;
+  const top = drops
+    .filter((d) => new Date(d.created_at).getTime() >= since && d.caption.score > 0)
+    .reduce<(typeof drops)[number] | null>((best, d) => (!best || d.caption.score > best.caption.score ? d : best), null);
 
   let myVotes = new Map<number, -1 | 1>();
   let dropsLeft = DAILY_DROPS;
@@ -74,7 +71,7 @@ export default async function PhotoBoothPage() {
         <h1 className="title">
           The photo <span className="accent">booth.</span>
         </h1>
-        <p className="tagline">Drop a photo and the booth writes three confessions in its voice. Everyone votes on the funniest.</p>
+        <p className="tagline">Drop a photo, the booth writes three confessions in its voice, and you pick the one that goes on the wall. Everyone votes.</p>
         {!user && (
           <div className="hero-cta">
             <Link href="/login" className="btn large aubergine">
@@ -86,16 +83,16 @@ export default async function PhotoBoothPage() {
 
       {user && <DropForm dropsLeft={dropsLeft} />}
 
-      {top?.generations && (
+      {top && (
         <section className="spotlight" aria-labelledby="spotlight-title">
-          <img src={photoUrl(top.generations.image_path)} alt="" className="spotlight-photo" />
+          <img src={photoUrl(top.image_path)} alt="" className="spotlight-photo" />
           <div>
             <h2 id="spotlight-title" className="eyebrow">
               Top caption, last 24 hours
             </h2>
-            <p className="spotlight-body">{top.body}</p>
+            <p className="spotlight-body">{top.caption.body}</p>
             <p className="spotlight-meta">
-              {moodFor(top.mood).label} · {top.score} {top.score === 1 ? "point" : "points"}
+              {moodFor(top.caption.mood).label} · {top.caption.score} {top.caption.score === 1 ? "point" : "points"}
             </p>
           </div>
         </section>
@@ -115,12 +112,13 @@ export default async function PhotoBoothPage() {
         <>
           <div className="wall-head">
             <h2 className="count">
-              {drops.length} {drops.length === 1 ? "drop" : "drops"}, {captionIds.length} confessions.
+              {drops.length} {drops.length === 1 ? "drop" : "drops"} and counting.
             </h2>
           </div>
           <section className="wall" aria-label="Photo drops">
             {drops.map((drop, index) => {
-              const best = Math.max(...drop.captions.map((c) => c.score));
+              const c = drop.caption;
+              const mood = moodFor(c.mood);
               return (
                 <article key={drop.id} className="drop" style={{ "--i": Math.min(index, 8) } as React.CSSProperties}>
                   <figure className="drop-photo">
@@ -135,30 +133,23 @@ export default async function PhotoBoothPage() {
                     <span className="entry-when">
                       <span>#{String(drop.id).padStart(4, "0")}</span>
                       <span aria-hidden="true">·</span>
-                      <time dateTime={drop.created_at}>{timeAgo(drop.created_at)}</time>
+                      <PostedAt iso={drop.created_at} />
                     </span>
                   </header>
-                  <ol className="captions">
-                    {drop.captions.map((c) => {
-                      const mood = moodFor(c.mood);
-                      const leading = best > 0 && c.score === best;
-                      return (
-                        <li key={c.id} className="caption">
-                          <div className="caption-text">
-                            <span className="mood">
-                              <span className="face" aria-hidden="true">
-                                {mood.face}
-                              </span>
-                              {mood.label}
-                              {leading && <span className="leading">Leading</span>}
-                            </span>
-                            <p className="caption-body">{c.body}</p>
-                          </div>
-                          <VoteButtons captionId={c.id} score={c.score} vote={myVotes.get(c.id) ?? 0} signedIn={!!user} />
-                        </li>
-                      );
-                    })}
-                  </ol>
+                  <div className="captions">
+                    <div className="caption">
+                      <div className="caption-text">
+                        <span className="mood">
+                          <span className="face" aria-hidden="true">
+                            {mood.face}
+                          </span>
+                          {mood.label}
+                        </span>
+                        <p className="caption-body">{c.body}</p>
+                      </div>
+                      <VoteButtons captionId={c.id} score={c.score} vote={myVotes.get(c.id) ?? 0} signedIn={!!user} />
+                    </div>
+                  </div>
                 </article>
               );
             })}

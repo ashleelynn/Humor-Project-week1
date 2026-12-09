@@ -1,4 +1,4 @@
--- The Confession Booth: anonymous thoughts, posted by logged-in users.
+-- Babble: anonymous thoughts, posted by logged-in users.
 -- Run this once in the Supabase SQL Editor.
 
 create table public.confessions (

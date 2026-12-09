@@ -6,7 +6,7 @@ import { LoginForm } from "./login-form";
 const ERRORS: Record<string, string> = {
   confirm: "That sign-in link didn't work. Try again.",
   google: "Google sign-in isn't available right now. Try email instead.",
-  "not-allowed": "The booth is invite-only for now. Sign up with your school email.",
+  "not-allowed": "Babble is invite-only for now. Sign up with your school email.",
 };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
@@ -25,7 +25,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <span className="alt">I’m not looking.</span>
         </p>
         <h1 className="title title--sm">
-          Step into the <span className="accent">booth.</span>
+          Pull up a chair and <span className="accent">babble.</span>
         </h1>
         <p className="tagline">
           Your email stays with us. Your confessions go on the wall with a random alias, never your name.

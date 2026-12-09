@@ -1,4 +1,4 @@
-# The Confession Booth
+# Babble
 
 An anonymous confessions wall for college students, built with Next.js and Supabase, styled after Hinge's brand system.
 

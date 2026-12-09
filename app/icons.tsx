@@ -56,3 +56,18 @@ export function CameraIcon() {
     </svg>
   );
 }
+
+// Babble's mark: a speech bubble with its tail tucked bottom-left, like the cards on the wall.
+export function BubbleIcon() {
+  return (
+    <svg className="bubble" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      <path
+        d="M12 3.5c5 0 9 3.2 9 7.4s-4 7.4-9 7.4c-.9 0-1.8-.1-2.6-.3L4.5 20.5l1.3-4.1C4.1 15 3 13.1 3 10.9 3 6.7 7 3.5 12 3.5Z"
+        fill="currentColor"
+      />
+      <circle cx="8.5" cy="11" r="1.2" fill="var(--white)" />
+      <circle cx="12" cy="11" r="1.2" fill="var(--white)" />
+      <circle cx="15.5" cy="11" r="1.2" fill="var(--white)" />
+    </svg>
+  );
+}
