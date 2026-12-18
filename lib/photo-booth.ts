@@ -7,6 +7,8 @@ export const MAX_CONTEXT = 120;
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 export const PHOTO_BUCKET = "booth-photos";
 export const PHOTO_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+// How long a new drop waits off the wall for its poster to pick a caption.
+export const PICK_WINDOW_MINUTES = 10;
 
 export type Caption = { id: number; position: number; mood: MoodId; body: string; score: number };
 export type Drop = {
@@ -25,6 +27,11 @@ export function shownCaption(drop: Drop): Caption | undefined {
   const picked = drop.captions.find((c) => c.id === drop.picked_caption_id);
   if (picked) return picked;
   return drop.captions.reduce<Caption | undefined>((first, c) => (!first || c.position < first.position ? c : first), undefined);
+}
+
+// A drop joins the wall once its poster picks a caption, or after the pick window with the first caption.
+export function isOnWall(drop: Pick<Drop, "created_at" | "picked_caption_id">, now = Date.now()) {
+  return drop.picked_caption_id != null || now - Date.parse(drop.created_at) >= PICK_WINDOW_MINUTES * 60_000;
 }
 
 // A new theme every New York midnight, so there's a reason to come back tomorrow.

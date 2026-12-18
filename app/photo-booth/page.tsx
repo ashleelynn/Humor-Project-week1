@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { moodFor } from "@/lib/confessions";
-import { DAILY_DROPS, PHOTO_BUCKET, shownCaption, themeFor, type Drop } from "@/lib/photo-booth";
+import { DAILY_DROPS, isOnWall, PHOTO_BUCKET, shownCaption, themeFor, type Drop } from "@/lib/photo-booth";
 import { createClient } from "@/utils/supabase/server";
 import { ArrowIcon } from "../icons";
 import { PostedAt } from "../posted-at";
@@ -31,7 +31,9 @@ export default async function PhotoBoothPage() {
   ]);
 
   // Each drop shows one caption: the one its poster picked (or the booth's first caption until they do).
+  // A brand-new drop stays off the wall while its poster picks.
   const drops = ((data ?? []) as Drop[]).flatMap((drop) => {
+    if (!isOnWall(drop)) return [];
     const caption = shownCaption(drop);
     return caption ? [{ ...drop, caption }] : [];
   });

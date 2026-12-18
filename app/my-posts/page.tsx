@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { moodFor, pseudonymFor, type Confession } from "@/lib/confessions";
-import { PHOTO_BUCKET, shownCaption, type Drop } from "@/lib/photo-booth";
+import { isOnWall, PHOTO_BUCKET, PICK_WINDOW_MINUTES, shownCaption, type Drop } from "@/lib/photo-booth";
 import { createClient } from "@/utils/supabase/server";
 import { signOut } from "../actions";
 import { PostedAt } from "../posted-at";
@@ -132,6 +132,7 @@ export default async function MyPostsPage() {
             {drops.map((drop, index) => {
               const shown = shownCaption(drop);
               const picked = drop.picked_caption_id != null;
+              const live = isOnWall(drop);
               return (
                 <article key={drop.id} className="drop" style={{ "--i": Math.min(index, 8) } as React.CSSProperties}>
                   <figure className="drop-photo">
@@ -152,12 +153,14 @@ export default async function MyPostsPage() {
                   <p className="pick-hint">
                     {picked
                       ? "You picked the caption on the wall. Switch it any time."
-                      : "Pick the caption that goes on the wall. Until you do, it shows the first one."}
+                      : live
+                        ? "On the wall with the first caption. Pick a different one any time."
+                        : `Off the wall until you pick. After ${PICK_WINDOW_MINUTES} minutes it goes up with the first caption.`}
                   </p>
                   <ol className="captions">
                     {drop.captions.map((c) => {
                       const mood = moodFor(c.mood);
-                      const onWall = c.id === shown?.id;
+                      const onWall = live && c.id === shown?.id;
                       return (
                         <li key={c.id} className={onWall ? "caption is-picked" : "caption"}>
                           <div className="caption-text">

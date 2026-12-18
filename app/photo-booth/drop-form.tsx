@@ -1,15 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { DAILY_DROPS, MAX_CONTEXT } from "@/lib/photo-booth";
 import { CameraIcon } from "../icons";
 import { dropPhoto, type DropState } from "./actions";
+import { PickPanel } from "./pick-panel";
 
 export function DropForm({ dropsLeft }: { dropsLeft: number }) {
   const [state, formAction, pending] = useActionState<DropState, FormData>(dropPhoto, {
     error: null,
     droppedAt: null,
+    drop: null,
   });
   const formRef = useRef<HTMLFormElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -53,11 +54,7 @@ export function DropForm({ dropsLeft }: { dropsLeft: number }) {
         </span>
       </div>
 
-      {state.droppedAt && !state.error && !pending && !open && (
-        <p className="form-msg is-ok" role="status">
-          Developed. <Link href="/my-posts#photos">Pick which caption goes on the wall</Link> in My posts.
-        </p>
-      )}
+      {state.drop && !state.error && !pending && <PickPanel key={state.drop.id} drop={state.drop} />}
 
       <form
         id="drop-form"
