@@ -5,7 +5,7 @@
 -- but only ever return or change rows that belong to whoever is calling them.
 
 -- The caption the person who dropped the photo chose to show on the wall.
--- Empty until they pick; the wall falls back to the highest-voted caption.
+-- Empty until they pick; the wall falls back to the first caption (position 1).
 alter table public.generations
   add column picked_caption_id bigint references public.captions (id) on delete set null;
 

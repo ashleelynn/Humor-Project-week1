@@ -30,7 +30,7 @@ export default async function PhotoBoothPage() {
       .limit(30),
   ]);
 
-  // Each drop shows one caption: the one its poster picked (or the highest-voted until they do).
+  // Each drop shows one caption: the one its poster picked (or the booth's first caption until they do).
   const drops = ((data ?? []) as Drop[]).flatMap((drop) => {
     const caption = shownCaption(drop);
     return caption ? [{ ...drop, caption }] : [];

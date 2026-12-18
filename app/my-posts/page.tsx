@@ -152,7 +152,7 @@ export default async function MyPostsPage() {
                   <p className="pick-hint">
                     {picked
                       ? "You picked the caption on the wall. Switch it any time."
-                      : "Pick the caption that goes on the wall. Until you do, it shows the top-voted one."}
+                      : "Pick the caption that goes on the wall. Until you do, it shows the first one."}
                   </p>
                   <ol className="captions">
                     {drop.captions.map((c) => {

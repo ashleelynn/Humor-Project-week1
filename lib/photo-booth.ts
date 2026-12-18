@@ -19,14 +19,12 @@ export type Drop = {
   captions: Caption[];
 };
 
-// The one caption a drop shows: the poster's pick, or until they pick, the highest-voted one.
+// The one caption a drop shows: the poster's pick, or until they pick, the booth's first caption.
+// Never the top-voted one: a vote would swap the caption out from under the person voting.
 export function shownCaption(drop: Drop): Caption | undefined {
   const picked = drop.captions.find((c) => c.id === drop.picked_caption_id);
   if (picked) return picked;
-  return drop.captions.reduce<Caption | undefined>(
-    (best, c) => (!best || c.score > best.score || (c.score === best.score && c.position < best.position) ? c : best),
-    undefined,
-  );
+  return drop.captions.reduce<Caption | undefined>((first, c) => (!first || c.position < first.position ? c : first), undefined);
 }
 
 // A new theme every New York midnight, so there's a reason to come back tomorrow.
