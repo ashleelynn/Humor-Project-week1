@@ -1,10 +1,11 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { moodFor, pseudonymFor, timeAgo, type Confession } from "@/lib/confessions";
+import { moodFor, pseudonymFor, type Confession } from "@/lib/confessions";
 import { createClient } from "@/utils/supabase/server";
 import { ComposeForm } from "./compose-form";
 import { ArrowIcon } from "./icons";
 import { NewConfessions } from "./new-confessions";
+import { PostedAt } from "./posted-at";
 import { SameButton } from "./same-button";
 import { AccountActions, BoothTabs, SiteNav } from "./site-nav";
 
@@ -46,9 +47,9 @@ export default async function Page() {
           <span className="alt">I’m not looking.</span>
         </p>
         <h1 className="title">
-          The confession <span className="accent">booth.</span>
+          Go on, <span className="accent">babble.</span>
         </h1>
-        <p className="tagline">No names. No judgment. (Ok, a little judgment.)</p>
+        <p className="tagline">Say the thing nobody knows you think. No names. No judgment. (Ok, a little judgment.)</p>
         {user ? (
           <p className="whoami">You’re in, anonymous soul.</p>
         ) : (
@@ -64,7 +65,7 @@ export default async function Page() {
 
       {error ? (
         <div className="empty">
-          <h2 className="empty-title">The booth is closed for renovations.</h2>
+          <h2 className="empty-title">Babble is closed for renovations.</h2>
           <p>Supabase says: {error.message}</p>
         </div>
       ) : confessions.length === 0 ? (
@@ -95,7 +96,7 @@ export default async function Page() {
                     <span className="entry-when">
                       <span>#{String(c.id).padStart(4, "0")}</span>
                       <span aria-hidden="true">·</span>
-                      <time dateTime={c.created_at}>{timeAgo(c.created_at)}</time>
+                      <PostedAt iso={c.created_at} />
                     </span>
                   </header>
                   <p className="entry-body">{c.body}</p>

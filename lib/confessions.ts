@@ -64,3 +64,23 @@ export function timeAgo(iso: string, now = Date.now()) {
   if (days < 7) return days === 1 ? "yesterday" : `${days} days ago`;
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
+
+const DATE = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric" });
+const DATE_TIME = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York",
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+// The post date, in New York time like the rest of the booth.
+export function postDate(iso: string) {
+  return DATE.format(new Date(iso));
+}
+
+// For a tooltip: "December 9, 2026 at 2:14 PM".
+export function postDateTime(iso: string) {
+  return DATE_TIME.format(new Date(iso));
+}

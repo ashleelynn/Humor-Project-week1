@@ -15,14 +15,20 @@ import {
 import { buildBoothPrompt, logGenerationRequest } from "@/lib/prompt-chain";
 import { createClient } from "@/utils/supabase/server";
 
-export type DropState = { error: string | null; droppedAt: number | null; personaName?: string | null };
+// A fresh drop, sent straight back so its poster can pick a caption without leaving the booth.
+export type FreshDrop = {
+  id: number;
+  photoUrl: string;
+  altText: string | null;
+  captions: { id: number; position: number; mood: string; body: string }[];
+};
+export type DropState = { error: string | null; droppedAt: number | null; drop: FreshDrop | null };
 
-const fail = (error: string): DropState => ({ error, droppedAt: null });
+const fail = (error: string): DropState => ({ error, droppedAt: null, drop: null });
 
 export async function dropPhoto(_prev: DropState, formData: FormData): Promise<DropState> {
   const photo = formData.get("photo");
   const context = String(formData.get("context") ?? "").replace(/\s+/g, " ").trim();
-  const personaId = Number(formData.get("persona_id")) || null;
 
   if (!(photo instanceof File) || photo.size === 0) return fail("Pick a photo first.");
   const extension = PHOTO_TYPES[photo.type];
@@ -41,23 +47,10 @@ export async function dropPhoto(_prev: DropState, formData: FormData): Promise<D
   if (countError) return fail(countError.message);
   if ((used as number) >= DAILY_DROPS) return fail(`That’s all ${DAILY_DROPS} drops for today. New theme at midnight.`);
 
-  // The guest's persona: who the captions are written for. Its goal and pain point stay on the server.
-  let persona: { id: number; name: string; summary: string; goal: string; pain_point: string } | null = null;
-  if (personaId) {
-    const { data } = await supabase
-      .from("personas")
-      .select("id, name, summary, goal, pain_point")
-      .eq("id", personaId)
-      .eq("is_active", true)
-      .maybeSingle();
-    if (!data) return fail("That persona isn't available anymore. Pick another one.");
-    persona = data;
-  }
-
   const theme = themeFor();
-  // The admin area controls which prompt chain, terms, examples, personas and model this uses.
-  const { prompt, chainId, model } = await buildBoothPrompt(supabase, { theme, context, persona });
-  const log = { chainId, personaId: persona?.id ?? null, modelId: model.id, theme, context, prompt };
+  // The admin area controls which prompt chain, terms, examples and model this uses.
+  const { prompt, chainId, model } = await buildBoothPrompt(supabase, { theme, context });
+  const log = { chainId, modelId: model.id, theme, context, prompt };
   const started = Date.now();
 
   let result: Awaited<ReturnType<typeof writeCaptions>>;
@@ -99,9 +92,10 @@ export async function dropPhoto(_prev: DropState, formData: FormData): Promise<D
     .single();
   if (generationError) return fail(generationError.message);
 
-  const { error: captionsError } = await supabase.from("captions").insert(
-    result.captions.map((c, i) => ({ generation_id: generation.id, position: i + 1, mood: c.mood, body: c.body })),
-  );
+  const { data: captions, error: captionsError } = await supabase
+    .from("captions")
+    .insert(result.captions.map((c, i) => ({ generation_id: generation.id, position: i + 1, mood: c.mood, body: c.body })))
+    .select("id, position, mood, body");
   if (captionsError) return fail(captionsError.message);
 
   await logGenerationRequest(supabase, {
@@ -114,7 +108,37 @@ export async function dropPhoto(_prev: DropState, formData: FormData): Promise<D
   });
 
   revalidatePath("/photo-booth");
-  return { error: null, droppedAt: Date.now(), personaName: persona?.name ?? null };
+  return {
+    error: null,
+    droppedAt: Date.now(),
+    drop: {
+      id: generation.id,
+      photoUrl: supabase.storage.from(PHOTO_BUCKET).getPublicUrl(imagePath).data.publicUrl,
+      altText: result.altText,
+      captions: [...captions].sort((a, b) => a.position - b.position),
+    },
+  };
+}
+
+// Pick a caption right after developing. The database checks the drop is yours and the caption belongs to it.
+export async function pickFreshCaption(dropId: number, captionId: number): Promise<{ error: string | null }> {
+  if (!Number.isInteger(dropId) || !Number.isInteger(captionId)) return { error: "That caption doesn’t exist." };
+
+  const supabase = createClient(await cookies());
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { error } = await supabase.rpc("pick_caption", { drop_id: dropId, caption_id: captionId });
+  if (error) {
+    console.error("Picking a caption failed", error);
+    return { error: "That pick didn’t save. Try again." };
+  }
+
+  revalidatePath("/photo-booth");
+  revalidatePath("/my-posts");
+  return { error: null };
 }
 
 // vote is 1 (up), -1 (down) or 0 (take it back).

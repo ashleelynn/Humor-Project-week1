@@ -25,6 +25,9 @@ export default async function ProfilePage() {
         <Link href="/" className="btn ghost small">
           The wall
         </Link>
+        <Link href="/my-posts" className="btn ghost small">
+          My posts
+        </Link>
         <form action={signOut}>
           <button type="submit" className="btn small">
             Slip out
